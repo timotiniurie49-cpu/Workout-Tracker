@@ -1,11 +1,11 @@
 {
-  "name": "Workout Tracker",
-  "short_name": "Workout",
-  "description": "Tracker allenamento in palestra",
+  "name": "GymPro – Workout Tracker",
+  "short_name": "GymPro",
+  "description": "Il tuo trainer personale. Timer, voce, pesi e storico.",
   "start_url": "/Workout-Tracker/",
   "display": "standalone",
-  "background_color": "#0d1117",
-  "theme_color": "#0d1117",
+  "background_color": "#0a0a0f",
+  "theme_color": "#0a0a0f",
   "orientation": "portrait",
   "icons": [
     {
