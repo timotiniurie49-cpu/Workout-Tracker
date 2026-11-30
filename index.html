@@ -8,6 +8,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
 <title>🏋️ Workout Tracker</title>
+<!-- Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-D5L17E7MJ8"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-D5L17E7MJ8');
+</script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#0d1117;color:#e6edf3;min-height:100vh;padding-bottom:140px}
@@ -116,10 +124,7 @@ h1{text-align:center;padding:18px;font-size:1.4rem;background:#161b22;border-bot
   <button class="tab-btn" onclick="showView('settings')">⚙️ Impostazioni</button>
 </div>
 <div id="view-main" class="view active">
-  <div class="day-tabs">
-    <div class="day-tab active" id="tab-g0" onclick="selectDay(0)">🏋️ Giorno 1<div class="sub" id="tab-g0-sub">Spinta</div></div>
-    <div class="day-tab" id="tab-g1" onclick="selectDay(1)">💪 Giorno 2<div class="sub" id="tab-g1-sub">Trazione</div></div>
-  </div>
+  <div class="day-tabs" id="day-tabs-container"></div>
   <div id="workout-time" class="workout-time" style="display:none">⏱ Tempo: <span id="wt-display">0:00</span></div>
   <button class="start-btn" id="start-btn" onclick="startWorkout()">▶️ Inizia Allenamento</button>
   <div id="exercises-list"></div>
@@ -145,9 +150,10 @@ h1{text-align:center;padding:18px;font-size:1.4rem;background:#161b22;border-bot
   <div class="settings-section">
     <div class="settings-section-title" onclick="toggleSection('sec-exercises')">📋 Esercizi <span id="sec-exercises-arrow">▼</span></div>
     <div class="settings-section-body" id="sec-exercises">
-      <div class="day-selector">
-        <button id="edit-day-btn-0" class="active" onclick="setEditDay(0)">Giorno 1</button>
-        <button id="edit-day-btn-1" onclick="setEditDay(1)">Giorno 2</button>
+      <div class="day-selector" id="edit-day-selector"></div>
+      <div style="display:flex;gap:8px;margin:8px 0">
+        <button class="btn-add" style="flex:1;margin:0" onclick="addDay()">+ Aggiungi Giorno</button>
+        <button class="btn-sm btn-del" onclick="deleteDay()">🗑 Elimina Giorno</button>
       </div>
       <div class="day-edit-title">Nome giorno: <input id="day-name-input" placeholder="Es. Spinta" oninput="saveDayName()"></div>
       <div id="ex-edit-list"></div>
@@ -388,11 +394,18 @@ function renderExercises() {
 }
 
 function updateDayTabs() {
+  var container = document.getElementById("day-tabs-container");
+  container.innerHTML = "";
+  var emojis = ["🏋️","💪","🦵","🤸","🏃","⚡","🔥","💥"];
   for (var i = 0; i < DAYS.length; i++) {
-    var t = document.getElementById("tab-g" + i);
-    var ts = document.getElementById("tab-g" + i + "-sub");
-    if (t) t.classList.toggle("active", i === currentDay);
-    if (ts) ts.textContent = DAYS[i].name;
+    (function(idx) {
+      var div = document.createElement("div");
+      div.className = "day-tab" + (idx === currentDay ? " active" : "");
+      div.id = "tab-g" + idx;
+      div.onclick = function() { selectDay(idx); };
+      div.innerHTML = (emojis[idx % emojis.length]) + " G" + (idx+1) + '<div class="sub" id="tab-g' + idx + '-sub">' + DAYS[idx].name + '</div>';
+      container.appendChild(div);
+    })(i);
   }
 }
 
@@ -636,6 +649,8 @@ function loadSettingsView() {
   updateToggle("cfg-run-enabled", CFG.runEnabled !== false);
   updateToggle("cfg-voice-enabled", CFG.voiceEnabled !== false);
   updateToggle("cfg-sound-enabled", CFG.soundEnabled !== false);
+  if (editDay >= DAYS.length) editDay = DAYS.length - 1;
+  renderEditDaySelector();
   setEditDay(editDay);
 }
 
@@ -650,15 +665,51 @@ function toggleCfgRun() { CFG.runEnabled = !CFG.runEnabled; updateToggle("cfg-ru
 function toggleCfgVoice() { CFG.voiceEnabled = !CFG.voiceEnabled; updateToggle("cfg-voice-enabled", CFG.voiceEnabled); lsSet(CFG_KEY, CFG); }
 function toggleCfgSound() { CFG.soundEnabled = !CFG.soundEnabled; updateToggle("cfg-sound-enabled", CFG.soundEnabled); lsSet(CFG_KEY, CFG); }
 
+function renderEditDaySelector() {
+  var sel = document.getElementById("edit-day-selector");
+  sel.innerHTML = "";
+  for (var i = 0; i < DAYS.length; i++) {
+    (function(idx) {
+      var btn = document.createElement("button");
+      btn.id = "edit-day-btn-" + idx;
+      btn.className = idx === editDay ? "active" : "";
+      btn.textContent = "G" + (idx+1);
+      btn.onclick = function() { setEditDay(idx); };
+      sel.appendChild(btn);
+    })(i);
+  }
+}
+
 function setEditDay(d) {
+  if (d >= DAYS.length) d = DAYS.length - 1;
   editDay = d;
-  document.getElementById("edit-day-btn-0").classList.toggle("active", d === 0);
-  document.getElementById("edit-day-btn-1").classList.toggle("active", d === 1);
+  renderEditDaySelector();
   document.getElementById("day-name-input").value = DAYS[d].name;
   renderEditExercises();
 }
 
-function saveDayName() { DAYS[editDay].name = document.getElementById("day-name-input").value; saveDays(); }
+function addDay() {
+  DAYS.push({name:"Giorno " + (DAYS.length+1), emoji:"🏋️", hasRun:true, exercises:[
+    {name:"Nuovo esercizio", sets:3, reps:"10", type:"Accessorio", execTime:CFG.exec||55}
+  ]});
+  saveDays();
+  updateDayTabs();
+  setEditDay(DAYS.length - 1);
+}
+
+function deleteDay() {
+  if (DAYS.length <= 1) { alert("Devi avere almeno un giorno!"); return; }
+  if (!confirm("Eliminare il giorno \"" + DAYS[editDay].name + "\"?")) return;
+  DAYS.splice(editDay, 1);
+  saveDays();
+  if (editDay >= DAYS.length) editDay = DAYS.length - 1;
+  if (currentDay >= DAYS.length) currentDay = DAYS.length - 1;
+  updateDayTabs();
+  renderExercises();
+  setEditDay(editDay);
+}
+
+function saveDayName() { DAYS[editDay].name = document.getElementById("day-name-input").value; saveDays(); updateDayTabs(); }
 
 function renderEditExercises() {
   var list = document.getElementById("ex-edit-list");
