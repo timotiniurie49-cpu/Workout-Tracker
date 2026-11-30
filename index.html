@@ -815,6 +815,44 @@ function confirmReset(type) {
 
 renderExercises();
 updateDayTabs();
+
+// SERVICE WORKER – aggiornamento automatico
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').then(function(reg) {
+    reg.addEventListener('updatefound', function() {
+      var newSW = reg.installing;
+      newSW.addEventListener('statechange', function() {
+        if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
+          showUpdateBanner();
+        }
+      });
+    });
+  });
+  // Rileva quando il nuovo SW prende controllo e ricarica
+  var refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function() {
+    if (!refreshing) { refreshing = true; window.location.reload(); }
+  });
+}
+
+function showUpdateBanner() {
+  var banner = document.getElementById('update-banner');
+  if (banner) banner.style.display = 'flex';
+}
+
+function applyUpdate() {
+  var banner = document.getElementById('update-banner');
+  if (banner) banner.style.display = 'none';
+  if (navigator.serviceWorker.controller) {
+    navigator.serviceWorker.controller.postMessage('SKIP_WAITING');
+  }
+}
 </script>
+
+<!-- Banner aggiornamento -->
+<div id="update-banner" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;padding:14px 16px;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 4px 20px #7c3aed60">
+  <span style="font-size:0.9rem;font-weight:600">🆕 Nuova versione disponibile!</span>
+  <button onclick="applyUpdate()" style="background:#fff;color:#7c3aed;border:none;border-radius:8px;padding:8px 16px;font-weight:700;cursor:pointer;font-size:0.85rem;white-space:nowrap">Aggiorna</button>
+</div>
 </body>
 </html>
