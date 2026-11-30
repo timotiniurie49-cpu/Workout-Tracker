@@ -2,7 +2,7 @@
   "name": "Workout Tracker",
   "short_name": "Workout",
   "description": "Tracker allenamento in palestra",
-  "start_url": "/gym-tracker/",
+  "start_url": "/Workout-Tracker/",
   "display": "standalone",
   "background_color": "#0d1117",
   "theme_color": "#0d1117",
