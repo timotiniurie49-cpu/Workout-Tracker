@@ -845,25 +845,27 @@ function confirmReset(type){
   if(type==="all"&&confirm("Reset tutto?")){ try{localStorage.clear();}catch(e){} location.reload();}
 }
 
-// SERVICE WORKER
+// SERVICE WORKER - aggiornamento automatico
 if("serviceWorker" in navigator){
-  navigator.serviceWorker.register("./sw.js").then(function(reg){
-    reg.addEventListener("updatefound",function(){
-      var newSW=reg.installing;
-      newSW.addEventListener("statechange",function(){
-        if(newSW.state==="installed"&&navigator.serviceWorker.controller)showUpdateBanner();
-      });
-    });
+  navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(function(reg){
+    function check(){try{reg.update();}catch(e){}}
+    check();
+    setInterval(check,60000);
+    document.addEventListener("visibilitychange",function(){if(!document.hidden)check();});
+    window.addEventListener("focus",check);
   });
   var refreshing=false;
   navigator.serviceWorker.addEventListener("controllerchange",function(){
-    if(!refreshing){refreshing=true;window.location.reload();}
+    if(refreshing)return;
+    // non ricaricare durante un allenamento: aspetta la fine
+    if(workoutActive){window.__pendingReload=true;showUpdateBanner();return;}
+    refreshing=true;window.location.reload();
   });
 }
 function showUpdateBanner(){document.getElementById("update-banner").style.display="flex";}
 function applyUpdate(){
   document.getElementById("update-banner").style.display="none";
-  if(navigator.serviceWorker.controller)navigator.serviceWorker.controller.postMessage("SKIP_WAITING");
+  window.location.reload();
 }
 
 // INIT

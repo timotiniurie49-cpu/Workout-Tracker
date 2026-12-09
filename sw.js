@@ -1,5 +1,5 @@
 // GymPro Service Worker – aggiornamento automatico
-var CACHE_NAME = 'gympro-v3';
+var CACHE_NAME = 'gympro-v4';
 var FILES = [
   './',
   './index.html',
@@ -31,20 +31,19 @@ self.addEventListener('activate', function(e) {
   );
 });
 
-// Fetch: usa cache ma controlla aggiornamenti in background
+// Fetch: prima la rete (sempre l'ultima versione), cache solo se offline
 self.addEventListener('fetch', function(e) {
   if (e.request.method !== 'GET') return;
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
-    caches.open(CACHE_NAME).then(function(cache) {
-      return cache.match(e.request).then(function(cached) {
-        var fetchPromise = fetch(e.request).then(function(response) {
-          if (response && response.status === 200) {
-            cache.put(e.request, response.clone());
-          }
-          return response;
-        }).catch(function() { return cached; });
-        return cached || fetchPromise;
-      });
+    fetch(e.request, {cache: 'reload'}).then(function(response) {
+      if (response && response.status === 200) {
+        var copy = response.clone();
+        caches.open(CACHE_NAME).then(function(c) { c.put(e.request, copy); });
+      }
+      return response;
+    }).catch(function() {
+      return caches.match(e.request).then(function(c) { return c || caches.match('./index.html'); });
     })
   );
 });
