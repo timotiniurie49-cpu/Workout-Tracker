@@ -349,8 +349,9 @@ var synth=window.speechSynthesis,voiceList=[];
 function loadVoices(){if(synth)voiceList=synth.getVoices();}
 if(synth){loadVoices();if(synth.onvoiceschanged!==undefined)synth.onvoiceschanged=loadVoices;}
 
+var catchingUp=false;
 function speak(text){
-  if(!CFG.voiceEnabled||!synth)return;
+  if(catchingUp||!CFG.voiceEnabled||!synth)return;
   try{
     synth.cancel();
     var u=new SpeechSynthesisUtterance(text);
@@ -371,7 +372,7 @@ function testVoice(){speak("Test voce. Allenamento workout. Serie completata.");
 var audioCtx=null;
 function getAudio(){if(!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)();}catch(e){}}return audioCtx;}
 function playBeep(freq,dur,vol){
-  if(!CFG.soundEnabled)return;
+  if(catchingUp||!CFG.soundEnabled)return;
   var ctx=getAudio();if(!ctx)return;
   try{var o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=freq||1000;g.gain.value=vol||0.6;o.start();o.stop(ctx.currentTime+(dur||0.15));}catch(e){}
 }
@@ -558,10 +559,13 @@ function startWorkout(){
   speak("Preparazione. Inizia tra "+CFG.prep+" secondi. Esercizio: "+DAYS[currentDay].exercises[0].name);
   if(tickIntervalId)clearInterval(tickIntervalId);
   tickIntervalId=setInterval(tick,1000);
+  keepAwake();
   scrollToCurrent();
 }
 
+var lastTickAt=Date.now();
 function tick(){
+  lastTickAt=Date.now();
   if(paused)return;
   workoutTotalTime++;
   // Update time display directly
@@ -599,7 +603,7 @@ function advanceExercise(){
   currentExIdx++;currentSeries=0;
   var day=DAYS[currentDay];
   if(currentExIdx>=day.exercises.length){
-    phase="idle";clearInterval(tickIntervalId);
+    phase="idle";clearInterval(tickIntervalId);releaseAwake();
     speak("Allenamento completato! Ottimo lavoro!");playBell();
     setTimeout(function(){playBell();},500);
     saveWorkoutToHistory();buildExerciseDom();
@@ -881,6 +885,27 @@ function applyUpdate(){
   document.getElementById("update-banner").style.display="none";
   window.location.reload();
 }
+
+// SCHERMO ACCESO + RECUPERO TEMPO
+var wakeLock=null;
+function keepAwake(){
+  try{if("wakeLock" in navigator&&workoutActive&&!wakeLock){
+    navigator.wakeLock.request("screen").then(function(l){wakeLock=l;l.addEventListener("release",function(){wakeLock=null;});}).catch(function(){});
+  }}catch(e){}
+}
+function releaseAwake(){try{if(wakeLock){wakeLock.release();wakeLock=null;}}catch(e){}}
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden||!workoutActive)return;
+  keepAwake();
+  if(paused||phase==="idle")return;
+  var missed=Math.round((Date.now()-lastTickAt)/1000)-1;
+  if(missed>1&&missed<7200){
+    catchingUp=true;
+    for(var i=0;i<missed&&phase!=="idle";i++){tick();}
+    catchingUp=false;
+    if(phase!=="idle")buildExerciseDom();
+  }
+});
 
 // INIT
 buildExerciseDom();
