@@ -80,6 +80,8 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
 .weight-input{flex:1;background:var(--bg);border:2px solid var(--border2);border-radius:var(--radius-sm);padding:13px 12px;color:var(--text);font-size:1.1rem;font-family:inherit;-webkit-appearance:none;appearance:none;outline:none}
 .weight-input:focus{border-color:var(--accent2);background:var(--bg3)}
 .weight-input::placeholder{color:var(--text3)}
+.weight-ok{background:var(--green);color:#fff;border:none;border-radius:var(--radius-sm);padding:14px 14px;font-size:0.95rem;font-weight:800;font-family:inherit;cursor:pointer;white-space:nowrap}
+.weight-ok.saved{background:var(--accent)}
 .weight-label{font-size:0.9rem;color:var(--text2);font-weight:700;min-width:24px}
 
 /* SERIES */
@@ -382,6 +384,7 @@ function showView(v){
   document.querySelectorAll(".tab-btn").forEach(function(b){b.classList.remove("active");});
   var btns=document.querySelectorAll(".tab-btn");
   if(v==="main")btns[0].classList.add("active");
+  updateBottomBar();
   if(v==="weeks"){btns[1].classList.add("active");loadWeeksView();}
   if(v==="history"){btns[2].classList.add("active");loadHistoryView();}
   if(v==="settings"){btns[3].classList.add("active");loadSettingsView();}
@@ -474,8 +477,9 @@ function buildExerciseDom(){
       +timerHtml
       +'<div class="weight-row">'
         +'<input class="weight-input" type="number" inputmode="decimal" placeholder="Peso kg" value="'+w+'" data-key="'+exKey+'" '
-        +'onfocus="onWeightFocus(this)" onblur="onWeightBlur(this)" oninput="onWeightInput(this)">'
+        +'onkeydown="if(event.keyCode==13){this.blur();}" enterkeyhint="done" onfocus="onWeightFocus(this)" onblur="onWeightBlur(this)" oninput="onWeightInput(this)">'
         +'<div class="weight-label">kg</div>'
+        +'<button class="weight-ok" onmousedown="event.preventDefault()" ontouchstart="event.preventDefault();confirmWeight(this)" onclick="confirmWeight(this)">✓ OK</button>'
       +'</div>'
       +seriesHtml;
     list.appendChild(card);
@@ -504,6 +508,16 @@ function updateDayTabs(){
   }
 }
 
+function confirmWeight(btn){
+  var inp=btn.parentNode.querySelector(".weight-input");
+  if(inp){onWeightInput(inp);inp.blur();}
+  btn.textContent="✓ Salvato";btn.classList.add("saved");
+  setTimeout(function(){btn.textContent="✓ OK";btn.classList.remove("saved");},1200);
+}
+function updateBottomBar(){
+  var v=document.getElementById("view-main").classList.contains("active");
+  document.getElementById("bottom-btns").style.display=(workoutActive&&phase!=="idle"&&v)?"flex":"none";
+}
 function onWeightFocus(inp){focusedWeightKey=inp.dataset.key;}
 function onWeightBlur(inp){focusedWeightKey=null;}
 function onWeightInput(inp){
