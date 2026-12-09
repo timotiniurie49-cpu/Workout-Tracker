@@ -476,12 +476,11 @@ function buildExerciseDom(){
       '<div class="ex-header"><div>'+nameHtml+'<div class="ex-info">'+exObj.sets+" serie × "+exObj.reps+' rip &nbsp;•&nbsp; Rec: '+getRecEx(exObj.type)+'s</div></div>'
       +'<span class="ex-badge '+badgeClass+'">'+exObj.type+"</span></div>"
       +timerHtml
-      +'<div class="weight-row">'
+      +'<form class="weight-row" action="javascript:void(0)" onsubmit="return submitWeight(this)">'
         +'<input class="weight-input" type="number" inputmode="decimal" placeholder="Peso kg" value="'+w+'" data-key="'+exKey+'" '
-        +'onkeydown="if(event.keyCode==13){this.blur();}" enterkeyhint="done" onfocus="onWeightFocus(this)" onblur="onWeightBlur(this)" oninput="onWeightInput(this)">'
+        +'enterkeyhint="go" onchange="onWeightInput(this)" onfocus="onWeightFocus(this)" onblur="onWeightBlur(this)" oninput="onWeightInput(this)">'
         +'<div class="weight-label">kg</div>'
-        +'<button class="weight-ok" onmousedown="event.preventDefault()" ontouchstart="event.preventDefault();confirmWeight(this)" onclick="confirmWeight(this)">✓ OK</button>'
-      +'</div>'
+      +'</form>'
       +seriesHtml;
     list.appendChild(card);
   }
@@ -509,6 +508,11 @@ function updateDayTabs(){
   }
 }
 
+function submitWeight(form){
+  var inp=form.querySelector(".weight-input");
+  if(inp){onWeightInput(inp);inp.blur();}
+  return false;
+}
 function confirmWeight(btn){
   var inp=btn.parentNode.querySelector(".weight-input");
   if(inp){onWeightInput(inp);inp.blur();}
