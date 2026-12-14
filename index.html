@@ -396,6 +396,9 @@ function selectDay(d){
   currentDay=d;updateDayTabs();renderExercises();
 }
 
+function hasVal(v){return v!==undefined&&v!==null&&v!==""&&!isNaN(parseInt(v));}
+function getRestSeries(exObj){return hasVal(exObj.restSeries)?parseInt(exObj.restSeries):CFG.recSeries;}
+function getRestEx(exObj){return hasVal(exObj.restEx)?parseInt(exObj.restEx):getRecEx(exObj.type);}
 function getRecEx(type){
   if(type==="Fondamentale")return CFG.recFond;
   if(type==="Accessorio")return CFG.recAcc;
@@ -473,7 +476,7 @@ function buildExerciseDom(){
 
     var nameHtml='<div class="ex-name'+(isCurrent?" current-label":"")+'">'+exObj.name+(isCurrent?" ◀ ORA":"")+"</div>";
     card.innerHTML=
-      '<div class="ex-header"><div>'+nameHtml+'<div class="ex-info">'+exObj.sets+" serie × "+exObj.reps+' rip &nbsp;•&nbsp; Rec: '+getRecEx(exObj.type)+'s</div></div>'
+      '<div class="ex-header"><div>'+nameHtml+'<div class="ex-info">'+exObj.sets+" serie × "+exObj.reps+' rip &nbsp;•&nbsp; Pausa serie/esercizio: '+getRestSeries(exObj)+'s / '+getRestEx(exObj)+'s</div></div>'
       +'<span class="ex-badge '+badgeClass+'">'+exObj.type+"</span></div>"
       +timerHtml
       +'<form class="weight-row" action="javascript:void(0)" onsubmit="return submitWeight(this)">'
@@ -535,7 +538,7 @@ function clickSeries(exIdx,sIdx){
   if(!workoutActive||exIdx!==currentExIdx)return;
   currentSeries=sIdx+1;
   if(currentSeries>=DAYS[currentDay].exercises[exIdx].sets){advanceExercise();}
-  else{phase="rest-series";timeLeft=CFG.recSeries;buildExerciseDom();}
+  else{phase="rest-series";timeLeft=getRestSeries(DAYS[currentDay].exercises[exIdx]);buildExerciseDom();}
 }
 
 document.addEventListener("scroll",function(){
@@ -595,8 +598,8 @@ function phaseEnd(){
   if(phase==="prep"){phase="exec";timeLeft=getExecTime(curEx);playStart();speak(curEx.name+". Via!");}
   else if(phase==="exec"){
     playBeep(1000,.3,.8);currentSeries++;
-    if(currentSeries>=curEx.sets){phase="rest-ex";timeLeft=getRecEx(curEx.type);var nxEx=day.exercises[currentExIdx+1];speak("Serie completate. Recupero "+getRecEx(curEx.type)+" secondi. Prossimo: "+(nxEx?nxEx.name:"fine allenamento"));}
-    else{phase="rest-series";timeLeft=CFG.recSeries;speak("Serie "+currentSeries+" completata. Recupero "+CFG.recSeries+" secondi");}
+    if(currentSeries>=curEx.sets){phase="rest-ex";timeLeft=getRestEx(curEx);var nxEx=day.exercises[currentExIdx+1];speak("Serie completate. Recupero "+getRestEx(curEx)+" secondi. Prossimo: "+(nxEx?nxEx.name:"fine allenamento"));}
+    else{phase="rest-series";timeLeft=getRestSeries(curEx);speak("Serie "+currentSeries+" completata. Recupero "+getRestSeries(curEx)+" secondi");}
   }
   else if(phase==="rest-series"){phase="exec";timeLeft=getExecTime(curEx);playBell();speak("Serie "+(currentSeries+1)+". "+curEx.name+". Vai!");}
   else if(phase==="rest-ex"){advanceExercise();return;}
@@ -629,7 +632,7 @@ function goNext(){
   var exObj=DAYS[currentDay].exercises[currentExIdx];if(!exObj)return;
   currentSeries++;
   if(currentSeries>=exObj.sets){advanceExercise();}
-  else{phase="rest-series";timeLeft=CFG.recSeries;}
+  else{phase="rest-series";timeLeft=getRestSeries(exObj);}
   buildExerciseDom();scrollToCurrent();
 }
 
@@ -829,6 +832,8 @@ function renderEditExercises(){
           +'</select></div>'
         +'</div>'
         +'<div class="ex-edit-row"><div class="ef"><label>Peso (kg)</label><input type="number" inputmode="decimal" placeholder="kg" value="'+((item.weight===undefined)?"":item.weight)+'" oninput="updateExField('+idx+',\'weight\',this.value)"></div></div>'
+        +'<div class="ex-edit-row"><div class="ef"><label>Pausa tra serie (s)</label><input type="number" inputmode="numeric" placeholder="'+CFG.recSeries+'" value="'+((item.restSeries===undefined)?"":item.restSeries)+'" oninput="updateExField('+idx+',\'restSeries\',this.value)"></div>'
+          +'<div class="ef"><label>Pausa tra esercizi (s)</label><input type="number" inputmode="numeric" placeholder="'+getRecEx(item.type)+'" value="'+((item.restEx===undefined)?"":item.restEx)+'" oninput="updateExField('+idx+',\'restEx\',this.value)"></div></div>'
         +'<div class="ex-edit-row"><div class="ef"><label>Durata esec. (s)</label><input type="number" min="10" max="300" value="'+(item.execTime||CFG.exec||55)+'" oninput="updateExField('+idx+',\'execTime\',parseInt(this.value)||55)"></div></div>'
         +'<div class="ex-edit-actions">'
           +(idx>0?'<button class="btn-sm" onclick="moveEx('+idx+',-1)" style="background:var(--bg3);color:var(--text2);border:1px solid var(--border2)">↑</button>':"")
