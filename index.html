@@ -432,7 +432,7 @@ function buildExerciseDom(){
   for(var i=0;i<day.exercises.length;i++){
     var exObj=day.exercises[i];
     var exKey=dayKey+"_"+i;
-    var w=weights[exKey]||"";
+    var w=(exObj.weight!==undefined&&exObj.weight!=="")?exObj.weight:(weights[exKey]||"");
     var isCurrent=workoutActive&&i===currentExIdx;
     var isDone=workoutActive&&i<currentExIdx;
     var badgeClass=exObj.type==="Fondamentale"?"badge-fond":(exObj.type==="Accessorio"?"badge-acc":"badge-iso");
@@ -526,9 +526,9 @@ function updateBottomBar(){
 function onWeightFocus(inp){focusedWeightKey=inp.dataset.key;}
 function onWeightBlur(inp){focusedWeightKey=null;}
 function onWeightInput(inp){
-  var w=lsGet(WEIGHTS_KEY,{});
-  w[inp.dataset.key]=inp.value;
-  lsSet(WEIGHTS_KEY,w);
+  var p=inp.dataset.key.split("_");
+  var d=parseInt(p[0].slice(1)),i=parseInt(p[1]);
+  if(DAYS[d]&&DAYS[d].exercises[i]){DAYS[d].exercises[i].weight=inp.value;saveDays();}
 }
 
 function clickSeries(exIdx,sIdx){
@@ -828,6 +828,7 @@ function renderEditExercises(){
             +'<option'+(item.type==="Isolamento"?" selected":"")+'>Isolamento</option>'
           +'</select></div>'
         +'</div>'
+        +'<div class="ex-edit-row"><div class="ef"><label>Peso (kg)</label><input type="number" inputmode="decimal" placeholder="kg" value="'+((item.weight===undefined)?"":item.weight)+'" oninput="updateExField('+idx+',\'weight\',this.value)"></div></div>'
         +'<div class="ex-edit-row"><div class="ef"><label>Durata esec. (s)</label><input type="number" min="10" max="300" value="'+(item.execTime||CFG.exec||55)+'" oninput="updateExField('+idx+',\'execTime\',parseInt(this.value)||55)"></div></div>'
         +'<div class="ex-edit-actions">'
           +(idx>0?'<button class="btn-sm" onclick="moveEx('+idx+',-1)" style="background:var(--bg3);color:var(--text2);border:1px solid var(--border2)">↑</button>':"")
@@ -839,7 +840,7 @@ function renderEditExercises(){
   }
 }
 
-function updateExField(idx,field,val){DAYS[editDay].exercises[idx][field]=val;}
+function updateExField(idx,field,val){DAYS[editDay].exercises[idx][field]=val;saveDays();}
 
 function addExercise(){
   DAYS[editDay].exercises.push({name:"Nuovo esercizio",sets:3,reps:"10",type:"Accessorio",execTime:CFG.exec||55});
