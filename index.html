@@ -167,16 +167,39 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
 #update-banner{display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:linear-gradient(135deg,#7c3aed,#a855f7);color:#fff;padding:12px 16px;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 4px 20px #7c3aed60}
 #update-banner span{font-size:0.88rem;font-weight:600}
 #update-banner button{background:#fff;color:#7c3aed;border:none;border-radius:8px;padding:7px 14px;font-weight:700;cursor:pointer;font-size:0.82rem;white-space:nowrap}
+
+/* EXIT MODAL */
+#exit-modal{display:none;position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.75);align-items:center;justify-content:center;padding:24px}
+#exit-modal .box{background:var(--bg2);border:2px solid var(--border2);border-radius:var(--radius);padding:22px;max-width:360px;width:100%;text-align:center}
+#exit-modal h3{font-size:1.15rem;margin-bottom:8px}
+#exit-modal p{font-size:0.88rem;color:var(--text2);margin-bottom:18px;line-height:1.4}
+#exit-modal .row{display:flex;gap:10px}
+#exit-modal button{flex:1;padding:15px 8px;border:none;border-radius:var(--radius-sm);font-size:1rem;font-weight:800;font-family:inherit;cursor:pointer}
+.exit-stay{background:var(--green);color:#fff}
+.exit-go{background:#450a0a;color:#fca5a5;border:1px solid #7f1d1d!important}
+.app-close{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:50%;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-size:1rem;font-weight:800;cursor:pointer;font-family:inherit}
+.app-header{position:sticky}
 </style>
 </head>
 <body>
 
+<div id="exit-modal">
+  <div class="box">
+    <h3>Vuoi uscire dall'app?</h3>
+    <p id="exit-msg">L'allenamento in corso andrà perso.</p>
+    <div class="row">
+      <button class="exit-stay" onclick="stayInApp()">Resta</button>
+      <button class="exit-go" onclick="exitApp()">Esci</button>
+    </div>
+  </div>
+</div>
 <div id="update-banner">
   <span>🆕 Nuova versione disponibile!</span>
   <button onclick="applyUpdate()">Aggiorna</button>
 </div>
 
 <div class="app-header">
+  <button class="app-close" onclick="askExit()">✕</button>
   <div class="app-header-top">
     <span class="app-logo">🏋️</span>
     <span class="app-title">GymPro</span>
@@ -933,6 +956,25 @@ document.addEventListener("visibilitychange",function(){
     if(phase!=="idle")buildExerciseDom();
   }
 });
+
+// PROTEZIONE USCITA (gesto/tasto indietro di Android)
+var allowExit=false;
+try{history.pushState({gp:1},"");}catch(e){}
+window.addEventListener("popstate",function(){
+  if(allowExit)return;
+  try{history.pushState({gp:1},"");}catch(e){}
+  askExit();
+});
+function askExit(){
+  document.getElementById("exit-msg").textContent=workoutActive&&phase!=="idle"?"L'allenamento in corso andrà perso.":"I tuoi dati restano salvati sul telefono.";
+  document.getElementById("exit-modal").style.display="flex";
+}
+function stayInApp(){document.getElementById("exit-modal").style.display="none";}
+function exitApp(){
+  allowExit=true;
+  try{history.go(-2);}catch(e){}
+  setTimeout(function(){try{window.close();}catch(e){}allowExit=false;stayInApp();},400);
+}
 
 // INIT
 buildExerciseDom();
