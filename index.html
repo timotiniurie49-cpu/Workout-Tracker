@@ -535,10 +535,13 @@ function onWeightInput(inp){
 }
 
 function clickSeries(exIdx,sIdx){
-  if(!workoutActive||exIdx!==currentExIdx)return;
-  currentSeries=sIdx+1;
-  if(currentSeries>=DAYS[currentDay].exercises[exIdx].sets){advanceExercise();}
-  else{phase="rest-series";timeLeft=getRestSeries(DAYS[currentDay].exercises[exIdx]);buildExerciseDom();}
+  if(!workoutActive||phase==="idle")return;
+  var exObj=DAYS[currentDay].exercises[exIdx];if(!exObj)return;
+  currentExIdx=exIdx;currentSeries=sIdx;
+  phase="exec";timeLeft=getExecTime(exObj);paused=false;
+  var pb=document.getElementById("pause-btn");if(pb)pb.textContent="⏸ Pausa";
+  playStart();speak(exObj.name+". Serie "+(sIdx+1)+". Via!");
+  focusedWeightKey=null;buildExerciseDom();scrollToCurrent();
 }
 
 document.addEventListener("scroll",function(){
@@ -622,18 +625,32 @@ function advanceExercise(){
 }
 
 function goBack(){
-  if(currentExIdx===0&&currentSeries===0)return;
-  if(currentSeries>0){currentSeries--;phase="exec";timeLeft=getExecTime(DAYS[currentDay].exercises[currentExIdx]);}
-  else if(currentExIdx>0){currentExIdx--;var exObj=DAYS[currentDay].exercises[currentExIdx];currentSeries=exObj.sets-1;phase="exec";timeLeft=getExecTime(exObj);}
-  buildExerciseDom();scrollToCurrent();
+  if(!workoutActive||phase==="idle"||phase==="prep")return;
+  var day=DAYS[currentDay],exObj=day.exercises[currentExIdx];
+  if(phase==="exec"){
+    if(currentSeries>0){phase="rest-series";timeLeft=getRestSeries(exObj);}
+    else if(currentExIdx>0){
+      currentExIdx--;var prev=day.exercises[currentExIdx];
+      currentSeries=prev.sets;phase="rest-ex";timeLeft=getRestEx(prev);
+    }else{phase="prep";timeLeft=CFG.prep;}
+  }
+  else if(phase==="rest-series"){currentSeries--;phase="exec";timeLeft=getExecTime(exObj);}
+  else if(phase==="rest-ex"){currentSeries=exObj.sets-1;phase="exec";timeLeft=getExecTime(exObj);}
+  focusedWeightKey=null;buildExerciseDom();scrollToCurrent();
 }
 
 function goNext(){
-  var exObj=DAYS[currentDay].exercises[currentExIdx];if(!exObj)return;
-  currentSeries++;
-  if(currentSeries>=exObj.sets){advanceExercise();}
-  else{phase="rest-series";timeLeft=getRestSeries(exObj);}
-  buildExerciseDom();scrollToCurrent();
+  if(!workoutActive||phase==="idle")return;
+  var day=DAYS[currentDay],exObj=day.exercises[currentExIdx];if(!exObj)return;
+  if(phase==="prep"){phase="exec";timeLeft=getExecTime(exObj);}
+  else if(phase==="exec"){
+    currentSeries++;
+    if(currentSeries>=exObj.sets){phase="rest-ex";timeLeft=getRestEx(exObj);}
+    else{phase="rest-series";timeLeft=getRestSeries(exObj);}
+  }
+  else if(phase==="rest-series"){phase="exec";timeLeft=getExecTime(exObj);}
+  else if(phase==="rest-ex"){advanceExercise();}
+  focusedWeightKey=null;buildExerciseDom();scrollToCurrent();
 }
 
 function togglePause(){
