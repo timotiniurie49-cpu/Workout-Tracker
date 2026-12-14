@@ -1,5 +1,5 @@
 // GymPro Service Worker – aggiornamento automatico
-var CACHE_NAME = 'gympro-v4';
+var CACHE_NAME = 'gympro-v5';
 var FILES = [
   './',
   './index.html',

@@ -592,7 +592,7 @@ function startWorkout(){
   speak("Preparazione. Inizia tra "+CFG.prep+" secondi. Esercizio: "+DAYS[currentDay].exercises[0].name);
   if(tickIntervalId)clearInterval(tickIntervalId);
   tickIntervalId=setInterval(tick,1000);
-  keepAwake();
+  keepAwake();startKeepAudio();
   scrollToCurrent();
 }
 
@@ -636,7 +636,7 @@ function advanceExercise(){
   currentExIdx++;currentSeries=0;
   var day=DAYS[currentDay];
   if(currentExIdx>=day.exercises.length){
-    phase="idle";clearInterval(tickIntervalId);releaseAwake();
+    phase="idle";clearInterval(tickIntervalId);releaseAwake();stopKeepAudio();
     speak("Allenamento completato! Ottimo lavoro!");playBell();
     setTimeout(function(){playBell();},500);
     saveWorkoutToHistory();buildExerciseDom();
@@ -975,6 +975,52 @@ function exitApp(){
   try{history.go(-2);}catch(e){}
   setTimeout(function(){try{window.close();}catch(e){}allowExit=false;stayInApp();},400);
 }
+
+// AUDIO SILENZIOSO (tiene viva l'app a schermo spento) + VERSIONE
+var APP_VERSION="2026.12.14-a";
+var keepAudio=null;
+function makeSilentWav(){
+  var sr=8000,n=sr,buf=new ArrayBuffer(44+n),v=new DataView(buf);
+  function ws(o,s){for(var i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));}
+  ws(0,"RIFF");v.setUint32(4,36+n,true);ws(8,"WAVE");ws(12,"fmt ");v.setUint32(16,16,true);
+  v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr,true);
+  v.setUint16(32,1,true);v.setUint16(34,8,true);ws(36,"data");v.setUint32(40,n,true);
+  for(var i=0;i<n;i++)v.setUint8(44+i,128+(i%2));
+  return URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+}
+function startKeepAudio(){
+  try{
+    if(!keepAudio){keepAudio=new Audio(makeSilentWav());keepAudio.loop=true;keepAudio.volume=0.05;}
+    keepAudio.play().catch(function(){});
+    if("mediaSession" in navigator){
+      navigator.mediaSession.metadata=new MediaMetadata({title:"Allenamento in corso",artist:"GymPro"});
+      navigator.mediaSession.playbackState="playing";
+      navigator.mediaSession.setActionHandler("nexttrack",function(){goNext();});
+      navigator.mediaSession.setActionHandler("previoustrack",function(){goBack();});
+      navigator.mediaSession.setActionHandler("pause",function(){if(!paused)togglePause();});
+      navigator.mediaSession.setActionHandler("play",function(){if(paused)togglePause();});
+    }
+  }catch(e){}
+}
+function stopKeepAudio(){
+  try{if(keepAudio)keepAudio.pause();
+  if("mediaSession" in navigator)navigator.mediaSession.playbackState="none";}catch(e){}
+}
+function showToast(msg){
+  var t=document.createElement("div");
+  t.textContent=msg;
+  t.style.cssText="position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20000;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;padding:12px 20px;border-radius:12px;font-weight:700;font-size:0.9rem;box-shadow:0 4px 20px rgba(0,0,0,.5)";
+  document.body.appendChild(t);
+  setTimeout(function(){t.remove();},4500);
+}
+(function(){
+  try{
+    var old=localStorage.getItem("gym_app_version");
+    if(old&&old!==APP_VERSION)showToast("✅ App aggiornata all'ultima versione!");
+    localStorage.setItem("gym_app_version",APP_VERSION);
+  }catch(e){}
+  var s=document.querySelector(".app-sub");if(s)s.textContent="Workout Tracker · v"+APP_VERSION;
+})();
 
 // INIT
 buildExerciseDom();
