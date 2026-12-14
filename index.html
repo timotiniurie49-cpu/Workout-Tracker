@@ -85,7 +85,10 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
 .weight-label{font-size:0.9rem;color:var(--text2);font-weight:700;min-width:24px}
 
 /* SERIES */
-.series-row{padding:0 14px 14px;display:flex;gap:8px;flex-wrap:wrap}
+.series-row{padding:4px 12px 14px;display:flex;gap:8px;flex-wrap:wrap}
+.series-cell{flex:1 1 calc(25% - 8px);min-width:72px;max-width:calc(50% - 8px);display:flex;flex-direction:column;gap:6px}
+.series-cell .series-btn{width:100%;padding:11px 4px}
+.set-w{width:100%;padding:11px 6px;font-size:1.05rem;text-align:center}
 .series-btn{padding:13px 16px;border:2px solid var(--border2);border-radius:var(--radius-sm);background:transparent;color:var(--text2);font-size:0.9rem;font-weight:700;cursor:pointer;transition:all .2s;font-family:inherit;min-width:52px;text-align:center}
 .series-btn.done{background:var(--green);border-color:var(--green);color:#fff}
 .series-btn.current-s{border-color:var(--accent2);color:var(--accent2);background:#2d1b4e}
@@ -179,6 +182,9 @@ body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--t
 .exit-go{background:#450a0a;color:#fca5a5;border:1px solid #7f1d1d!important}
 .app-close{position:absolute;right:10px;top:10px;width:34px;height:34px;border-radius:50%;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-size:1rem;font-weight:800;cursor:pointer;font-family:inherit}
 .app-header{position:sticky}
+.sw-edit{display:flex;gap:6px;flex-wrap:wrap}
+.sw-edit-cell{flex:1 1 calc(25% - 6px);min-width:68px;display:flex;flex-direction:column;gap:3px;font-size:0.7rem;color:var(--text2);font-weight:700}
+.sw-edit-cell input{width:100%;background:var(--bg3);border:1px solid var(--border2);border-radius:6px;padding:9px 4px;color:var(--text);font-size:0.95rem;text-align:center;font-family:inherit}
 </style>
 </head>
 <body>
@@ -487,13 +493,18 @@ function buildExerciseDom(){
       timerHtml='<div class="ex-timer '+tClass+'"><div class="et-label">'+tLabel+'</div><div class="et-num">'+tNum+"</div>"+tNext+"</div>";
     }
 
-    // Series buttons
+    // Serie: ogni serie ha il suo pulsante e il suo peso
     var seriesHtml='<div class="series-row">';
     for(var s=0;s<exObj.sets;s++){
       var sDone=isDone||(isCurrent&&s<currentSeries);
       var sCurrent=isCurrent&&s===currentSeries;
       var sc=sDone?"done":(sCurrent?"current-s":"");
-      seriesHtml+='<button class="series-btn '+sc+'" onclick="clickSeries('+i+','+s+')">S'+(s+1)+"</button>";
+      var sw=getSetWeight(exObj,s,weights[exKey]);
+      seriesHtml+='<form class="series-cell" action="javascript:void(0)" onsubmit="return submitWeight(this)">'
+        +'<button type="button" class="series-btn '+sc+'" onclick="clickSeries('+i+','+s+')">S'+(s+1)+'</button>'
+        +'<div class="sw-wrap"><input class="weight-input set-w" type="number" inputmode="decimal" placeholder="kg" value="'+sw+'" data-key="'+exKey+'_'+s+'" '
+        +'enterkeyhint="go" onfocus="onWeightFocus(this)" onblur="onWeightBlur(this)" oninput="onWeightInput(this)"></div>'
+        +'</form>';
     }
     seriesHtml+="</div>";
 
@@ -502,11 +513,6 @@ function buildExerciseDom(){
       '<div class="ex-header"><div>'+nameHtml+'<div class="ex-info">'+exObj.sets+" serie × "+exObj.reps+' rip &nbsp;•&nbsp; Pausa serie/esercizio: '+getRestSeries(exObj)+'s / '+getRestEx(exObj)+'s</div></div>'
       +'<span class="ex-badge '+badgeClass+'">'+exObj.type+"</span></div>"
       +timerHtml
-      +'<form class="weight-row" action="javascript:void(0)" onsubmit="return submitWeight(this)">'
-        +'<input class="weight-input" type="number" inputmode="decimal" placeholder="Peso kg" value="'+w+'" data-key="'+exKey+'" '
-        +'enterkeyhint="go" onchange="onWeightInput(this)" onfocus="onWeightFocus(this)" onblur="onWeightBlur(this)" oninput="onWeightInput(this)">'
-        +'<div class="weight-label">kg</div>'
-      +'</form>'
       +seriesHtml;
     list.appendChild(card);
   }
@@ -551,10 +557,19 @@ function updateBottomBar(){
 }
 function onWeightFocus(inp){focusedWeightKey=inp.dataset.key;}
 function onWeightBlur(inp){focusedWeightKey=null;}
+function getSetWeight(exObj,s,oldW){
+  if(exObj.setWeights&&exObj.setWeights[s]!==undefined&&exObj.setWeights[s]!=="")return exObj.setWeights[s];
+  if(exObj.weight!==undefined&&exObj.weight!=="")return exObj.weight;
+  return oldW||"";
+}
 function onWeightInput(inp){
   var p=inp.dataset.key.split("_");
-  var d=parseInt(p[0].slice(1)),i=parseInt(p[1]);
-  if(DAYS[d]&&DAYS[d].exercises[i]){DAYS[d].exercises[i].weight=inp.value;saveDays();}
+  var d=parseInt(p[0].slice(1)),i=parseInt(p[1]),s=parseInt(p[2]);
+  var exObj=DAYS[d]&&DAYS[d].exercises[i];if(!exObj)return;
+  if(!exObj.setWeights)exObj.setWeights=[];
+  // riempi le serie vuote col peso generale per non perderlo
+  for(var k=0;k<exObj.sets;k++){if(exObj.setWeights[k]===undefined)exObj.setWeights[k]=getSetWeight(exObj,k,"");}
+  exObj.setWeights[s]=inp.value;saveDays();
 }
 
 function clickSeries(exIdx,sIdx){
@@ -871,7 +886,7 @@ function renderEditExercises(){
             +'<option'+(item.type==="Isolamento"?" selected":"")+'>Isolamento</option>'
           +'</select></div>'
         +'</div>'
-        +'<div class="ex-edit-row"><div class="ef"><label>Peso (kg)</label><input type="number" inputmode="decimal" placeholder="kg" value="'+((item.weight===undefined)?"":item.weight)+'" oninput="updateExField('+idx+',\'weight\',this.value)"></div></div>'
+        +'<div class="ex-edit-row"><div class="ef" style="flex-basis:100%"><label>Peso per serie (kg)</label><div class="sw-edit" id="swe-'+idx+'">'+setWeightsHtml(item,idx)+'</div></div></div>'
         +'<div class="ex-edit-row"><div class="ef"><label>Pausa tra serie (s)</label><input type="number" inputmode="numeric" placeholder="'+CFG.recSeries+'" value="'+((item.restSeries===undefined)?"":item.restSeries)+'" oninput="updateExField('+idx+',\'restSeries\',this.value)"></div>'
           +'<div class="ef"><label>Pausa tra esercizi (s)</label><input type="number" inputmode="numeric" placeholder="'+getRecEx(item.type)+'" value="'+((item.restEx===undefined)?"":item.restEx)+'" oninput="updateExField('+idx+',\'restEx\',this.value)"></div></div>'
         +'<div class="ex-edit-row"><div class="ef"><label>Durata esec. (s)</label><input type="number" min="10" max="300" value="'+(item.execTime||CFG.exec||55)+'" oninput="updateExField('+idx+',\'execTime\',parseInt(this.value)||55)"></div></div>'
@@ -885,7 +900,23 @@ function renderEditExercises(){
   }
 }
 
-function updateExField(idx,field,val){DAYS[editDay].exercises[idx][field]=val;saveDays();}
+function setWeightsHtml(item,idx){
+  var out="";
+  for(var s=0;s<item.sets;s++){
+    out+='<div class="sw-edit-cell"><span>S'+(s+1)+'</span><input type="number" inputmode="decimal" placeholder="kg" value="'+getSetWeight(item,s,"")+'" oninput="updateSetWeight('+idx+','+s+',this.value)"></div>';
+  }
+  return out;
+}
+function updateSetWeight(idx,s,val){
+  var it=DAYS[editDay].exercises[idx];
+  if(!it.setWeights)it.setWeights=[];
+  for(var k=0;k<it.sets;k++){if(it.setWeights[k]===undefined)it.setWeights[k]=getSetWeight(it,k,"");}
+  it.setWeights[s]=val;saveDays();
+}
+function updateExField(idx,field,val){
+  DAYS[editDay].exercises[idx][field]=val;saveDays();
+  if(field==="sets"){var c=document.getElementById("swe-"+idx);if(c)c.innerHTML=setWeightsHtml(DAYS[editDay].exercises[idx],idx);}
+}
 
 function addExercise(){
   DAYS[editDay].exercises.push({name:"Nuovo esercizio",sets:3,reps:"10",type:"Accessorio",execTime:CFG.exec||55});
@@ -977,7 +1008,7 @@ function exitApp(){
 }
 
 // AUDIO SILENZIOSO (tiene viva l'app a schermo spento) + VERSIONE
-var APP_VERSION="2026.12.14-a";
+var APP_VERSION="2026.12.14-b";
 var keepAudio=null;
 function makeSilentWav(){
   var sr=8000,n=sr,buf=new ArrayBuffer(44+n),v=new DataView(buf);
